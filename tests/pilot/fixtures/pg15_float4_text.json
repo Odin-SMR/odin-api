@@ -1,0 +1,178 @@
+{
+  "postgres_version": "15.18",
+  "extra_float_digits": 1,
+  "observed_date": "2026-10-03",
+  "source": "Read-only bounded VALUES test through verified source connection; each bits string input casts to real then ::text and float4send",
+  "cases": [
+    {
+      "bits": "00000000",
+      "pg_text": "0",
+      "roundtrip_bits": "00000000"
+    },
+    {
+      "bits": "80000000",
+      "pg_text": "-0",
+      "roundtrip_bits": "80000000"
+    },
+    {
+      "bits": "3dcccccd",
+      "pg_text": "0.1",
+      "roundtrip_bits": "3dcccccd"
+    },
+    {
+      "bits": "46ae0666",
+      "pg_text": "22275.2",
+      "roundtrip_bits": "46ae0666"
+    },
+    {
+      "bits": "4d123457",
+      "pg_text": "1.5330648e+08",
+      "roundtrip_bits": "4d123457"
+    },
+    {
+      "bits": "52e7fb0f",
+      "pg_text": "4.9817475e+11",
+      "roundtrip_bits": "52e7fb0f"
+    },
+    {
+      "bits": "00000001",
+      "pg_text": "1e-45",
+      "roundtrip_bits": "00000001"
+    },
+    {
+      "bits": "007fffff",
+      "pg_text": "1.1754942e-38",
+      "roundtrip_bits": "007fffff"
+    },
+    {
+      "bits": "00800000",
+      "pg_text": "1.1754944e-38",
+      "roundtrip_bits": "00800000"
+    },
+    {
+      "bits": "7f7fffff",
+      "pg_text": "3.4028235e+38",
+      "roundtrip_bits": "7f7fffff"
+    },
+    {
+      "bits": "7f800000",
+      "pg_text": "Infinity",
+      "roundtrip_bits": "7f800000"
+    },
+    {
+      "bits": "ff800000",
+      "pg_text": "-Infinity",
+      "roundtrip_bits": "ff800000"
+    },
+    {
+      "bits": "7fc00000",
+      "pg_text": "NaN",
+      "roundtrip_bits": "7fc00000"
+    },
+    {
+      "bits": "0735c9c9",
+      "pg_text": "1.3676226e-34",
+      "roundtrip_bits": "0735c9c9"
+    },
+    {
+      "bits": "9c1bbf9c",
+      "pg_text": "-5.1532847e-22",
+      "roundtrip_bits": "9c1bbf9c"
+    },
+    {
+      "bits": "ebf87ed6",
+      "pg_text": "-6.0082514e+26",
+      "roundtrip_bits": "ebf87ed6"
+    },
+    {
+      "bits": "01434be3",
+      "pg_text": "3.587029e-38",
+      "roundtrip_bits": "01434be3"
+    },
+    {
+      "bits": "56be1d97",
+      "pg_text": "1.0451715e+14",
+      "roundtrip_bits": "56be1d97"
+    },
+    {
+      "bits": "ea0cf042",
+      "pg_text": "-4.259605e+25",
+      "roundtrip_bits": "ea0cf042"
+    },
+    {
+      "bits": "24b63937",
+      "pg_text": "7.9026844e-17",
+      "roundtrip_bits": "24b63937"
+    },
+    {
+      "bits": "d77a0cb4",
+      "pg_text": "-2.7493247e+14",
+      "roundtrip_bits": "d77a0cb4"
+    },
+    {
+      "bits": "7f6f0e52",
+      "pg_text": "3.1775985e+38",
+      "roundtrip_bits": "7f6f0e52"
+    },
+    {
+      "bits": "49d773ab",
+      "pg_text": "1.7649814e+06",
+      "roundtrip_bits": "49d773ab"
+    },
+    {
+      "bits": "864b214d",
+      "pg_text": "-3.8204522e-35",
+      "roundtrip_bits": "864b214d"
+    },
+    {
+      "bits": "1b5a878b",
+      "pg_text": "1.8076334e-22",
+      "roundtrip_bits": "1b5a878b"
+    },
+    {
+      "bits": "9ec97f27",
+      "pg_text": "-2.1334292e-20",
+      "roundtrip_bits": "9ec97f27"
+    },
+    {
+      "bits": "632003f7",
+      "pg_text": "2.9517647e+21",
+      "roundtrip_bits": "632003f7"
+    },
+    {
+      "bits": "841f30cf",
+      "pg_text": "-1.8712772e-36",
+      "roundtrip_bits": "841f30cf"
+    },
+    {
+      "bits": "4c55a76c",
+      "pg_text": "5.6008112e+07",
+      "roundtrip_bits": "4c55a76c"
+    },
+    {
+      "bits": "0d0631f9",
+      "pg_text": "4.135209e-31",
+      "roundtrip_bits": "0d0631f9"
+    },
+    {
+      "bits": "04afe315",
+      "pg_text": "4.1350844e-36",
+      "roundtrip_bits": "04afe315"
+    },
+    {
+      "bits": "aa149717",
+      "pg_text": "-1.319746e-13",
+      "roundtrip_bits": "aa149717"
+    },
+    {
+      "bits": "79e011a8",
+      "pg_text": "1.4542908e+35",
+      "roundtrip_bits": "79e011a8"
+    },
+    {
+      "bits": "6072281a",
+      "pg_text": "6.97969e+19",
+      "roundtrip_bits": "6072281a"
+    }
+  ]
+}

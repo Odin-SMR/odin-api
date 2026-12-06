@@ -79,3 +79,12 @@ SPECIES = {
     "NH3",
     "OClO",
 }
+
+
+def backend_for_mode(freqmode):
+    """Use a discovered archive backend when following a public S3 link."""
+    from flask import g, has_request_context
+
+    if has_request_context() and getattr(g, "archive_backend", None):
+        return g.archive_backend
+    return FREQMODE_TO_BACKEND[freqmode]

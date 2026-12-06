@@ -1762,6 +1762,7 @@ dependencies = [
     { name = "boto3" },
     { name = "cdsapi" },
     { name = "dateutils" },
+    { name = "duckdb" },
     { name = "ephem" },
     { name = "flasgger" },
     { name = "flask" },
@@ -1792,7 +1793,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "boto3-stubs", extra = ["essential"] },
-    { name = "duckdb" },
     { name = "ipykernel" },
     { name = "matplotlib-stubs" },
     { name = "pip-tools" },
@@ -1816,6 +1816,7 @@ requires-dist = [
     { name = "boto3", specifier = ">=1.40.18" },
     { name = "cdsapi", specifier = ">=0.7.6" },
     { name = "dateutils", specifier = ">=0.6.12" },
+    { name = "duckdb", specifier = ">=1.4.0" },
     { name = "ephem", specifier = ">=4.2" },
     { name = "flasgger", specifier = ">=0.9.7" },
     { name = "flask", specifier = ">=3.1.2" },
@@ -1846,7 +1847,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "boto3-stubs", extras = ["essential"], specifier = ">=1.40.34" },
-    { name = "duckdb", specifier = ">=1.4.0" },
     { name = "ipykernel", specifier = ">=6.30.1" },
     { name = "matplotlib-stubs", specifier = ">=0.3.4" },
     { name = "pip-tools", specifier = ">=7.5.0" },
