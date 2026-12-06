@@ -37,8 +37,10 @@ class FullStore(ObjectStore):
         self._file_bytes = sum(self._files.values())
         self._leases = {}
 
-    def read_json(self, key, optional=False):
-        return super().read_json(key, optional, schema_version=SCHEMA_VERSION)
+    def read_json(self, key, optional=False, schema_version=SCHEMA_VERSION):
+        if schema_version != SCHEMA_VERSION:
+            raise PilotUnavailable("Unsupported migration metadata schema")
+        return super().read_json(key, optional, schema_version=schema_version)
 
     def read_reference(self, reference, release_id, table):
         key = self._key(reference["key"])
@@ -234,7 +236,8 @@ class FullRelease(Release):
         table = pa.concat_tables(pieces) if pieces else pa.Table.from_batches([], schema=schema)
         for field, (lower, upper) in filters.items():
             if field in table.column_names:
-                table = table.filter(pc.and_(pc.greater_equal(table[field], lower), pc.less_equal(table[field], upper)))
+                # PyArrow registers these compute kernels at import time.
+                table = table.filter(pc.and_(pc.greater_equal(table[field], lower), pc.less_equal(table[field], upper)))  # ty: ignore[unresolved-attribute]
         if name == "ac_cal_level1c":
             for field in ("ssb_fq", "altitude_range", "hotload_range"):
                 bounds, dimensions = f"_pg_{field}_lower_bounds", f"_pg_{field}_dimensions"

@@ -201,6 +201,7 @@ def test_legacy_full_joins_fallbacks_postjoin_bounds_and_both_backends(tmp_path,
         targets = [r for r in exporter.specdata if "calstw" in r]
         assert [r["stw"] for r in targets] == [1100, 1100]
         assert [r["spectype"] for r in exporter.specdata[:2]] == ["CAL", "SSB"]
+        assert isinstance(exporter.refdata, list)
         assert [r["stw"] for r in exporter.refdata] == [900, 1110, 1300]
         assert {r["backend"] for r in exporter.refdata} == {"AC1", "AC2"}
         if fallback == 2:

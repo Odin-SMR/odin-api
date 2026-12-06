@@ -138,6 +138,7 @@ def test_cross_tree_reference_halos_full_joins_and_source_uncached_scan(tmp_path
         exporter = ScandataExporter(backend, execute=executor)
         assert exporter.get_db_data(fm, 1000) == 1
         assert [row["stw"] for row in exporter.specdata if "calstw" in row] == [1100, 1100]
+        assert isinstance(exporter.refdata, list)
         assert [row["stw"] for row in exporter.refdata] == [900, 1110, 1300]
         assert {row["backend"] for row in exporter.refdata} == {"AC1", "AC2"}
         ids = executor("select distinct(stw) from ac_cal_level1b where stw between :s1 and :s2 "

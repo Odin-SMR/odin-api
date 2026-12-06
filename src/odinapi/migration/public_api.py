@@ -54,7 +54,7 @@ def _dates_covered(start, length, days):
 def _require_pilot_coverage(release, executor):
     coverage = release.manifest["coverage"]
     days = set(coverage["dates"])
-    args = request.view_args
+    args = request.view_args or {}
     mode = args.get("freqmode")
     scan = args.get("scanno")
     if mode is not None and (

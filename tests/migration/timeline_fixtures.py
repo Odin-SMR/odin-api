@@ -80,13 +80,14 @@ def write_sidecar(directory, rows=None):
         "parquet_references_sha256": "0" * 64, "table_digest": digest,
         "date_min": min(days) if days else None, "date_max": max(days) if days else None,
     }
+    members = {"annual": [], "monthly": []}
     root = {"schema_version": SCHEMA_VERSION, "status": "validated", "source": pin,
-            "accounting": accounting, "annual": [], "monthly": [],
+            "accounting": accounting, **members,
             "limits": {"max_metadata_bytes": 8 * 1024**2, "request_metadata_bytes": 16 * 1024**2,
                        "request_max_references": 1024},
             "validation": {"status": "passed", "source_passes": 2, "independent_aggregation": PROOF},
             "provenance": {"synthetic_fixture": True}}
-    for kind in ("annual", "monthly"):
+    for kind, references in members.items():
         groups = defaultdict(list)
         for row in dated:
             key = (row["date"].year, row["date"].month if kind == "monthly" else None, row["freqmode"])
@@ -103,7 +104,7 @@ def write_sidecar(directory, rows=None):
             key = f"{kind}/{year}.json"
             member = {"schema_version": SCHEMA_VERSION, "source_manifest_sha256": full_pin["sha256"],
                       "source_release_id": full["release_id"], "year": year, "groups": records}
-            root[kind].append({"year": year, "key": key, "group_count": len(records),
+            references.append({"year": year, "key": key, "group_count": len(records),
                                **write_bytes(output / key, member)})
     configured = write_bytes(output / "manifest.json", root)
     source_store = FullStore(str(source / "manifest.json"), directory / "cache")

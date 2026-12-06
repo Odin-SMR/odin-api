@@ -161,16 +161,18 @@ class TimelineStore:
 
     @classmethod
     def from_environment(cls, source_store):
-        values = [os.environ.get("ODIN_MIGRATION_TIMELINE_" + name) for name in ("URI", "SHA256", "SIZE_BYTES")]
-        if all(value is None for value in values):
+        uri, sha256, size_bytes = (
+            os.environ.get("ODIN_MIGRATION_TIMELINE_" + name) for name in ("URI", "SHA256", "SIZE_BYTES")
+        )
+        if uri is None and sha256 is None and size_bytes is None:
             raise PilotUnavailable("Timeline summary is not configured")
-        if any(value is None or value == "" for value in values):
+        if not uri or not sha256 or not size_bytes:
             raise PilotUnavailable("Timeline configuration requires URI, SHA256 and SIZE_BYTES")
         try:
-            size = int(values[2])
+            size = int(size_bytes)
         except ValueError:
             raise PilotUnavailable("Invalid timeline configured size") from None
-        return cls(source_store, values[0], values[1], size)
+        return cls(source_store, uri, sha256, size)
 
     @staticmethod
     def _key(key):
@@ -197,6 +199,7 @@ class TimelineStore:
                 return cached[0]
             try:
                 if self.source.s3:
+                    assert self.prefix is not None  # Established by the S3 constructor.
                     remote = self.source._remote(key) if source else str(PurePosixPath(self.prefix) / key)
                     response = self.source.s3.get_object(Bucket=self.source.bucket, Key=remote,
                                                          ExpectedBucketOwner=self.source.owner)

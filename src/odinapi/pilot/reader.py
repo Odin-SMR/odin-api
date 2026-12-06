@@ -177,6 +177,7 @@ class ObjectStore:
                 temp_path = Path(tmp.name)
             try:
                 if self.s3:
+                    assert self.bucket is not None  # The client is only created for S3 URIs.
                     remote_key = self._remote(key)
                     info = self.s3.head_object(Bucket=self.bucket, Key=remote_key, ExpectedBucketOwner=self.owner)
                     if info["ContentLength"] != size:
@@ -252,7 +253,8 @@ class Release:
         table = pa.concat_tables(pieces) if pieces else pa.Table.from_batches([], schema=schema)
         for field, (lower, upper) in filters.items():
             if field in table.column_names:
-                table = table.filter(pc.and_(pc.greater_equal(table[field], lower), pc.less_equal(table[field], upper)))
+                # PyArrow registers these compute kernels at import time.
+                table = table.filter(pc.and_(pc.greater_equal(table[field], lower), pc.less_equal(table[field], upper)))  # ty: ignore[unresolved-attribute]
         if name == "ac_cal_level1c":
             # PG array equality includes dimensions/lower bounds. Every legacy
             # binding here is a one-dimensional literal with lower bound 1.
@@ -346,7 +348,10 @@ class QueryExecutor:
                     bindings[parameter] = ast.literal_eval(value.replace("{", "[").replace("}", "]"))
                 sql = sql.replace("$" + parameter, "CAST($" + parameter + f" AS {types[column]})")
         cursor = self.con.execute(sql, bindings)
-        columns = [d[0] for d in cursor.description]
-        types = [str(d[1]) for d in cursor.description]
+        description = cursor.description
+        if description is None:
+            raise PilotUnavailable("Archive query returned no result schema")
+        columns = [d[0] for d in description]
+        types = [str(d[1]) for d in description]
         return Result(Row(zip(columns, (postgres_value(value, dtype) for value, dtype in zip(row, types))))
                       for row in cursor.fetchall())
