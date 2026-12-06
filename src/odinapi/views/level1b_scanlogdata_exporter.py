@@ -20,13 +20,15 @@ from odinapi.utils.time_util import mjd2stw, datetime2mjd, mjd2datetime  # noqa
 class ScanInfoExporter:
     """A class derived for extracting loginfo from odin scan"""
 
-    def __init__(self, backend, freqmode):
+    def __init__(self, backend, freqmode, execute=None):
         self.backend = backend
         self.freqmode = freqmode
+        self.execute = execute
 
     def get_scanids(self, minstw, maxstw):
         """get scanids within a time span"""
-        result = db.session.execute(
+        execute = self.execute or db.session.execute
+        result = execute(
             text(
                 squeeze_query(
                     """\
@@ -44,7 +46,9 @@ class ScanInfoExporter:
     def extract_scan_log(self, scanid):
         """extract log info for a given scan"""
         try:
-            scan_data = get_scan_data_v2(self.backend, self.freqmode, scanid)
+            scan_data = get_scan_data_v2(
+                self.backend, self.freqmode, scanid, execute=self.execute
+            )
         except (IndexError, TypeError, ValueError):
             return {}
 

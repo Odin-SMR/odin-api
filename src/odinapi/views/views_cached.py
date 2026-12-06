@@ -6,22 +6,22 @@ from datetime import datetime, date, timedelta
 from odinapi.pg_database import squeeze_query
 from typing import TypedDict
 
-from flask import abort, jsonify, request
+from flask import abort, current_app, jsonify, request
 from flask.views import MethodView
 from sqlalchemy import TextClause, text
 
 from odinapi.pg_database import db
 from .level1b_scanlogdata_exporter import ScanInfoExporter
-from .urlgen import get_freqmode_info_url
+from .urlgen import archive_backend_url, get_freqmode_info_url
 from ..utils import get_args
-from ..utils.defs import FREQMODE_TO_BACKEND, SPECIES
+from ..utils.defs import backend_for_mode, SPECIES
 
 
 def get_scan_logdata_cached(date, freqmode, scanid=None):
     # generate query
     backend = ""
     try:
-        backend = FREQMODE_TO_BACKEND[freqmode]
+        backend = backend_for_mode(freqmode)
     except KeyError:
         abort(404)
 
@@ -99,7 +99,7 @@ def get_scan_logdata_cached(date, freqmode, scanid=None):
 def get_scan_logdata_uncached(freqmode, scanid):
     """get scan logdata from uncached tables"""
     try:
-        backend = FREQMODE_TO_BACKEND[freqmode]
+        backend = backend_for_mode(freqmode)
     except KeyError:
         abort(404)
     scan_info_exporter = ScanInfoExporter(backend, freqmode)
@@ -322,6 +322,9 @@ def make_loginfo_v5(loginfo, keylist, ind, version, apriori=None):
         datadict["URLS"][url_key] = (
             "{0}rest_api/{1}/level1/{2}/{3}/apriori/{4}/"
         ).format(request.url_root, version, freq_mode, scanid, species)
+    if "odin_archive_database" in current_app.extensions:
+        backend = backend_for_mode(freq_mode)
+        datadict["URLS"] = {key: archive_backend_url(url, freq_mode, backend) for key, url in datadict["URLS"].items()}
     return datadict
 
 
@@ -472,7 +475,7 @@ class L1LogCached(MethodView):
             for ind in range(len(loginfo["ScanID"])):
                 if version == "v4":
                     try:
-                        backend = FREQMODE_TO_BACKEND[freqmode]
+                        backend = backend_for_mode(freqmode)
                     except KeyError:
                         abort(404)
                     date = loginfo["DateTime"][ind].date().isoformat()

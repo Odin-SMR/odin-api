@@ -2,7 +2,7 @@
 """extract scan data from odin database and display on webapi"""
 from datetime import datetime
 from odinapi.pg_database import squeeze_query
-from flask import abort
+from flask import abort, current_app, has_app_context
 import numpy as np
 from dateutil.relativedelta import relativedelta
 import matplotlib
@@ -27,11 +27,17 @@ from odinapi.views.smr_frequency import (  # noqa
 from ..pg_database import db
 
 
+def _database_execute(statement, params):
+    """Default reader; alternate readers are passed explicitly per request."""
+    return db.session.execute(statement, params=params)
+
+
 class ScandataExporter:
     """class derived to extract and decode scan data from odin database"""
 
-    def __init__(self, backend):
+    def __init__(self, backend, execute=None):
         self.backend = backend
+        self.execute = execute or _database_execute
         self.calstw = 0
         self.refdata = []
         self.specdata = []
@@ -43,7 +49,7 @@ class ScandataExporter:
         self.calstw = calstw
         # extract all target spectrum data for the scan
         temp = dict(b=self.backend, c=calstw, f=freqmode)
-        result = db.session.execute(
+        result = self.execute(
             text(
                 squeeze_query(
                     """\
@@ -70,7 +76,7 @@ class ScandataExporter:
             params=temp,
         ).all()
         # extract all calibration spectrum data for the scan
-        result2 = db.session.execute(
+        result2 = self.execute(
             text(
                 squeeze_query(
                     """\
@@ -98,7 +104,7 @@ class ScandataExporter:
             params=temp,
         ).all()
         if result2 == []:
-            result2 = db.session.execute(
+            result2 = self.execute(
                 text(
                     squeeze_query(
                         """\
@@ -125,7 +131,7 @@ class ScandataExporter:
                 params=temp,
             ).all()
             if result2 == []:
-                result2 = db.session.execute(
+                result2 = self.execute(
                     text(
                         squeeze_query(
                             """\
@@ -162,7 +168,7 @@ class ScandataExporter:
 
         stw1 = result[0].stw - 256
         stw2 = result[-1].stw + 256
-        refdata = db.session.execute(
+        refdata = self.execute(
             text(
                 squeeze_query(
                     """
@@ -231,6 +237,9 @@ class ScandataExporter:
     def decode_specdata(self):
         """decode spec data"""
         self.spectra = specdict()
+        # The public archive serves scans with absent calibration attitude.
+        # The separate validation oracle retains its historical behavior.
+        preserve_missing_vectors = has_app_context() and "odin_archive_database" in current_app.extensions
         for ind, res in enumerate(self.specdata):
             spec = specdict()
             spec["calstw"] = self.calstw
@@ -267,19 +276,12 @@ class ScandataExporter:
             spec["mjd"] = self.get_mjd(res)
             spec["hotloada"] = choose_nonzero(res["hotloada"], res["hotloadb"])
             spec["imageloada"] = choose_nonzero(res["imageloada"], res["imageloadb"])
-            for item in [
-                "qtarget",
-                "qachieved",
-                "qerror",
-                "gpspos",
-                "gpsvel",
-                "sunpos",
-                "moonpos",
-            ]:
-                try:
-                    spec[item] = np.array(res[item]).astype(float).tolist()
-                except AttributeError:
-                    spec[item] = ()
+            for item in ATTITUDE_VECTORS:
+                value = res[item]
+                if preserve_missing_vectors and value is None:
+                    spec[item] = None
+                else:
+                    spec[item] = np.asarray(value, dtype=float).tolist()
 
             spec["ssb_fq"] = np.array(res["ssb_fq"]).astype(float) * 1e6
             # change backend and frontend to integer
@@ -352,7 +354,8 @@ class CalibrationStep2:
     """class derived to perform calibration step 2,
     i.e. remove ripple"""
 
-    def __init__(self, freqmode, version):
+    def __init__(self, freqmode, version, execute=None):
+        self.execute = execute or _database_execute
         self.spectra = [caldict()]
         self.spec = []
         self.freqmode = freqmode
@@ -457,7 +460,7 @@ class CalibrationStep2:
             order by hotload_range"""
         )
 
-        result1 = db.session.execute(
+        result1 = self.execute(
             text(query_string),
             params=dict(
                 f=self.freqmode,
@@ -468,7 +471,7 @@ class CalibrationStep2:
                 h=hotload_range1,
             ),
         ).all()
-        result2 = db.session.execute(
+        result2 = self.execute(
             text(query_string),
             params=dict(
                 f=self.freqmode,
@@ -965,6 +968,17 @@ def smr_lofreqcorr(scangr):
         scangr.spectra["lofreq"][ind] = lofreq * kfactor
 
 
+ATTITUDE_VECTORS = ("qtarget", "qachieved", "qerror", "gpspos", "gpsvel", "sunpos", "moonpos")
+
+
+def _scan_column(item, values):
+    # The left attitude join can leave an entire vector absent (not a vector
+    # of zeroes). Preserve each row as stored when stacking it would be ragged.
+    if item in ATTITUDE_VECTORS and any(value is None for value in values):
+        return np.array(values, dtype=object)
+    return np.array(values)
+
+
 def unsplit_splitmode(scangr):
     """unpslit data (from splitmode) to make it symmetric with
     data from other modes
@@ -988,7 +1002,7 @@ def unsplit_splitmode(scangr):
             spectra[item].append(tempdata[item])
     scangr.spectra = spectra
     for item in scangr.spectra:
-        scangr.spectra[item] = np.array(scangr.spectra[item])
+        scangr.spectra[item] = _scan_column(item, scangr.spectra[item])
     return scangr
 
 
@@ -1047,14 +1061,15 @@ def unsplit_normalmode(scangr):
                 spectra[item].append(tempdata[item])
     scangr.spectra = spectra
     for item in scangr.spectra:
-        scangr.spectra[item] = np.array(scangr.spectra[item])
+        scangr.spectra[item] = _scan_column(item, scangr.spectra[item])
     return scangr
 
 
 def apply_calibration_step2(scangr):
     """apply correction"""
     calgr = CalibrationStep2(
-        scangr.spectra["freqmode"][2], scangr.spectra["version"][2]
+        scangr.spectra["freqmode"][2], scangr.spectra["version"][2],
+        execute=scangr.execute,
     )
     for index, speci in enumerate(scangr.specdata):
         if scangr.spectra["type"][index] == 8:
@@ -1063,7 +1078,7 @@ def apply_calibration_step2(scangr):
             # apply correction
             calgr.calibration_step2(scangr.spectra, index)
     for item in scangr.spectra:
-        scangr.spectra[item] = np.array(scangr.spectra[item])
+        scangr.spectra[item] = _scan_column(item, scangr.spectra[item])
     return scangr
 
 
@@ -1168,10 +1183,10 @@ def get_freqinfo(scangr, debug=False):
     return scangr
 
 
-def get_scan_data_v2(backend, freqmode, scanno, debug=False):
+def get_scan_data_v2(backend, freqmode, scanno, debug=False, execute=None):
     """get scan data"""
     calstw = int(scanno)
-    scangr = ScandataExporter(backend)
+    scangr = ScandataExporter(backend, execute=execute)
     try:
         isok = scangr.get_db_data(freqmode, calstw)
     except IndexError:

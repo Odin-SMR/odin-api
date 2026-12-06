@@ -36,6 +36,8 @@ def s3_stat(uri: str):
         logger.warning(f"Can't access object in {uri}: {err}")
         return False
     except ClientError as err:
+        if "odin_archive_database" in current_app.extensions and err.response.get("Error", {}).get("Code") not in {"404", "NotFound", "NoSuchKey"}:
+            raise
         logger.warning(f"Unknown error while accessing {uri}: {err}")
         return False
     return True
@@ -53,6 +55,8 @@ def s3_fileobject(uri: str) -> BinaryIO | None:
             Fileobj=file_object,
         )
     except ClientError as err:
+        if "odin_archive_database" in current_app.extensions and err.response.get("Error", {}).get("Code") not in {"404", "NotFound", "NoSuchKey"}:
+            raise
         logger.warning(f"Error while accessing {uri}: {err}")
         return None
     file_object.seek(0)

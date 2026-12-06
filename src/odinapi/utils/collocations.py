@@ -2,7 +2,7 @@
 
 from odinapi.pg_database import squeeze_query
 from sqlalchemy import text
-from odinapi.utils.defs import FREQMODE_TO_BACKEND
+from odinapi.utils.defs import backend_for_mode
 from odinapi.pg_database import db
 
 
@@ -11,7 +11,7 @@ def get_collocations(freqmode, scanid, fields=None):
     columns = "*"
     if fields:
         columns = ",".join(fields)
-    backend = FREQMODE_TO_BACKEND[freqmode]
+    backend = backend_for_mode(freqmode)
 
     query_string = text(
         squeeze_query(

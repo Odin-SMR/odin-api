@@ -1,6 +1,7 @@
 import logging
 from typing import List, Literal, TypedDict
 
+from flask import current_app, has_app_context
 import pyarrow.compute as pc
 import pyarrow.dataset as ds
 import s3fs
@@ -47,11 +48,15 @@ def get_ptz(
             )
             continue
         except Exception as e:
+            if has_app_context() and "odin_archive_database" in current_app.extensions:
+                raise OSError("PTZ archive could not be read") from e
             logger.error("Error reading dataset in %s: %s", s3_path, e)
             continue
         try:
             table = dataset.to_table(filter=ds.field("ScanID") == scanid)
         except Exception as e:
+            if has_app_context() and "odin_archive_database" in current_app.extensions:
+                raise OSError("PTZ archive could not be read") from e
             logger.error(
                 "Error exporting dataset to table with ScanID filter (%i) from %s: %s",
                 scanid,

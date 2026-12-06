@@ -50,3 +50,15 @@ uv run ty check
 uv run flask --app odinapi.api:run run
 ```
 
+## S3 Level 1 API
+
+The public Level 1 service uses the Flask factory `odinapi.migration.public_api:create_app`. It serves the existing v4/v5 paths from a pinned archive and calendar snapshot. In export mode, responses identify their release and report pending scientific validation. The separate migration service continues to report validation progress.
+
+The deployed 6 December 2026 application was packaged from [API revision 53811e6](https://github.com/Odin-SMR/odin-api/commit/53811e600373b6b048e2a0a75b736f04d45f7390). The [public reader infrastructure](https://github.com/Odin-SMR/odin-infrastructure/blob/main/public-l1-reader.yaml) owns service configuration and routing.
+
+Run the archive tests with their local Parquet fixtures.
+
+```bash
+uv sync --frozen
+uv run pytest tests/pilot tests/migration
+```

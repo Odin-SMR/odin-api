@@ -3,7 +3,7 @@ from threading import Lock
 from typing import TypedDict
 
 from dateutil.relativedelta import relativedelta
-from flask import abort, jsonify, request
+from flask import abort, current_app, jsonify, request
 from flask.views import MethodView
 from numpy import around
 from sqlalchemy import text
@@ -16,7 +16,7 @@ from odinapi.utils import (
     use_agg,  # noqa: F401
 )
 from odinapi.utils.collocations import get_collocations
-from odinapi.utils.defs import FREQMODE_TO_BACKEND, SPECIES
+from odinapi.utils.defs import backend_for_mode, SPECIES
 from odinapi.utils.time_util import datetime2mjd, mjd2stw
 from odinapi.views.urlgen import get_freqmode_raw_url
 from odinapi.views.views_cached import get_scan_log_data
@@ -240,7 +240,7 @@ class FreqmodeInfoNoBackend(MethodView):
             return jsonify({"Error": f"Version {version} not supported, only v5"}), 404
 
         try:
-            backend = FREQMODE_TO_BACKEND[freqmode]
+            backend = backend_for_mode(freqmode)
         except KeyError:
             abort(404)
 
@@ -332,7 +332,7 @@ class ScanInfoNoBackend(MethodView):
             return jsonify({"Error": f"Version {version} not supported, only v5"}), 404
 
         try:
-            backend = FREQMODE_TO_BACKEND[freqmode]
+            backend = backend_for_mode(freqmode)
         except KeyError:
             abort(404)
 
@@ -425,7 +425,7 @@ class ScanSpecNoBackend(MethodView):
 
         debug = None
         try:
-            backend = FREQMODE_TO_BACKEND[freqmode]
+            backend = backend_for_mode(freqmode)
         except KeyError:
             abort(404)
         try:
@@ -468,7 +468,7 @@ class ScanPTZNoBackend(MethodView):
             return jsonify({"Error": f"Version {version} not supported, only v5"}), 404
 
         try:
-            backend = FREQMODE_TO_BACKEND[freqmode]
+            backend = backend_for_mode(freqmode)
         except KeyError:
             abort(404)
 
@@ -534,7 +534,7 @@ class ScanAPRNoBackend(MethodView):
 
         try:
             # Validate freqmode by checking if it maps to a backend
-            _ = FREQMODE_TO_BACKEND[freqmode]
+            _ = backend_for_mode(freqmode)
         except KeyError:
             abort(404)
 
@@ -926,7 +926,7 @@ class VdsExtData(MethodView):
 
     def get(self, version, instrument, species, date, file, file_index):
         """GET-method"""
-        if version not in ["v4"]:
+        if version != "v4" and not (version == "v5" and "odin_archive_database" in current_app.extensions):
             abort(404)
         datadict = self.gen_data(instrument, species, date, file, file_index)
         return jsonify(datadict)
