@@ -6,6 +6,7 @@ import numpy as np
 from netCDF4 import Dataset
 
 from odinapi.odin_aws.s3 import s3_fileobject
+from odinapi.utils import NETCDF_LOCK
 
 
 def read_ace_file(acefile, date, file_index):
@@ -20,7 +21,7 @@ def read_ace_file(acefile, date, file_index):
                 f"File s3://odin-vds-data/{ace_datapath}/{acefile} not found in S3 bucket."
             )
         tmp.write(buffer.read())
-        with Dataset(tmp.name, "r") as fgr:
+        with NETCDF_LOCK, Dataset(tmp.name, "r") as fgr:
             data = dict()
             for group in fgr["ACE-FTS-v2.2"].groups:
                 if group in ["Geometry"]:

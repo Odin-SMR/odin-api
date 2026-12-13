@@ -453,7 +453,15 @@ class ScanPTZ(MethodView):
         if loginfo == {}:
             abort(404)
         mjd, _, midlat, midlon = get_geoloc_info(loginfo)
-        ptz = get_ptz(backend, scanno, mjd, midlat, midlon)
+        # The NetCDF key has no backend. Only use it for the backend of this log.
+        ptz = get_ptz(
+            backend,
+            scanno,
+            mjd,
+            midlat,
+            midlon,
+            allow_legacy=backend.rstrip() == backend_for_mode(freqmode),
+        )
         if not ptz:
             return jsonify({})
         return jsonify(ptz)
@@ -476,7 +484,7 @@ class ScanPTZNoBackend(MethodView):
         if loginfo == {}:
             abort(404)
         mjd, _, midlat, midlon = get_geoloc_info(loginfo)
-        ptz = get_ptz(backend, scanno, mjd, midlat, midlon)  # ty:ignore[invalid-argument-type]
+        ptz = get_ptz(backend, scanno, mjd, midlat, midlon)
         if not ptz:
             return jsonify(Data={}, Type="ptz", Count=None)
         return jsonify(Data=ptz, Type="ptz", Count=None)

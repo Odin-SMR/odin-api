@@ -4,6 +4,13 @@ import pytest
 from odinapi.views.read_ptz import get_ptz, prefix_names
 
 
+@pytest.fixture(autouse=True)
+def archive(mocker):
+    s3 = mocker.patch("odinapi.views.read_ptz.s3fs.S3FileSystem").return_value
+    s3.cat_file.side_effect = FileNotFoundError
+    return s3
+
+
 class TestPTZ:
     def test_prefix_pseudo(self):
         # This is a psuedo test that confirms theories assumed in implementation.
@@ -41,12 +48,13 @@ class TestPTZ:
         names = ["t", "z", "p"]
         return pa.Table.from_arrays([t, z, p], names=names)
 
-    def test_ptz(self, ptz, mocker):
+    def test_ptz(self, ptz, mocker, archive):
         table = mocker.Mock()
         table.to_table.return_value = ptz
         dataset = mocker.patch("odinapi.views.read_ptz.ds.dataset")
         dataset.return_value = table
         ptz = get_ptz("AC1", 0, 1, 2, 3)
+        archive.cat_file.assert_not_called()
         if ptz:
             assert ptz["Temperature"] == [1e-3, 100 + 1e-3, 2], "3 fractional digits"
             assert ptz["Altitude"] == [1000, 2000, 3000], "scaling from km to m"
@@ -66,10 +74,30 @@ class TestPTZ:
         obj = [{"t": [], "p": [], "z": []}]
         return pa.Table.from_pylist(obj).filter([False])
 
-    def test_no_match(self, empty_ptz, mocker):
+    def test_no_match(self, empty_ptz, mocker, archive):
         table = mocker.Mock()
         table.to_table.return_value = empty_ptz
         dataset = mocker.patch("odinapi.views.read_ptz.ds.dataset")
         dataset.return_value = table
         ptz = get_ptz("AC1", 0, 1, 2, 3)
         assert ptz is None
+        archive.cat_file.assert_called_once_with("odin-zpt/1858/11/ZPT_0.nc")
+
+    @pytest.mark.parametrize("parquet_hit", [True, False])
+    def test_v4_explicit_backend_with_other_log(
+        self, mocker, archive, test_client, ptz, parquet_hit
+    ):
+        # PostgreSQL looks up this FM2 scan's log on AC1 even when v4 requests AC2.
+        mocker.patch(
+            "odinapi.views.views.get_scan_log_data", return_value={"ScanID": [42]}
+        )
+        mocker.patch(
+            "odinapi.views.views.get_geoloc_info", return_value=(57024.0, 2, 1, 2)
+        )
+        dataset = mocker.patch("odinapi.views.read_ptz.ds.dataset")
+        dataset.return_value.to_table.return_value = (
+            ptz if parquet_hit else ptz.slice(0, 0)
+        )
+        response = test_client.get("/rest_api/v4/ptz/2015-01-02/AC2/2/42/")
+        assert response.status_code == 200 and bool(response.json) == parquet_hit
+        archive.cat_file.assert_not_called()
