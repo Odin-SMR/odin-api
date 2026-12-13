@@ -164,6 +164,90 @@ def test_ancillary_uses_archive_scan(pilot, monkeypatch):
     assert client.get(log["URLS"]["URL-apriori-O3"]).json["Data"]["VMR"] == [0.000002]
 
 
+@pytest.fixture
+def zpt_storage(mocker):
+    from odinapi.views import read_ptz
+
+    s3 = mocker.patch.object(read_ptz.s3fs, "S3FileSystem").return_value
+    parquet = mocker.patch.object(read_ptz, "ds", wraps=read_ptz.ds).dataset
+    parquet.side_effect = FileNotFoundError
+    return s3.cat_file, parquet
+
+
+def test_legacy_zpt_served_after_parquet_miss(pilot, zpt_storage, tmp_path):
+    from netCDF4 import Dataset
+    import numpy as np
+
+    path = tmp_path / "synthetic.nc"
+    with Dataset(path, "w") as file:
+        file.geoloc_datetime = "2015-01-11T12:00:00"
+        data = file.createGroup("Data")
+        data.createDimension("level", 3)
+        for name, units, values in [
+            ("Z", "Km", [0.0, 1.0, 2.0]),
+            ("P", "hPa", [952.125, 87.5, 0.0000001]),
+            ("T", "K", [240.1254, -999.0, np.nan]),
+        ]:
+            var = data.createVariable(name, "f4", ("level",), fill_value=-999.0)
+            var.units = units
+            var[:] = values
+        data.createVariable("latitude", "f4")[...] = -12.75
+        data.createVariable("longitude", "f4")[...] = 314.125
+    get_file, _ = zpt_storage
+    get_file.return_value = path.read_bytes()
+    expected = {
+        "Altitude": [0.0, 1000.0, 2000.0],
+        "Pressure": [95212.5, 8750.0, 0.00001],
+        "Temperature": [240.125, None, None],
+        "Latitude": -12.75,
+        "Longitude": 314.125,
+        "MJD": 57033.5,
+    }
+
+    client, _ = pilot
+    v5 = client.get("/rest_api/v5/level1/1/1000/ptz/?backend=AC2")
+    assert v5.status_code == 200 and v5.json == {
+        "Type": "ptz",
+        "Data": expected,
+        "Count": None,
+    }
+    v4 = client.get("/rest_api/v4/ptz/2015-01-11/AC2/1/1000/")
+    assert v4.status_code == 200 and v4.json == expected
+    assert get_file.call_count == 2
+    assert all(
+        call.args == ("odin-zpt/2015/01/ZPT_1000.nc",)
+        for call in get_file.call_args_list
+    )
+
+
+@pytest.mark.parametrize(
+    "failure", ["NoSuchKey", "NoSuchBucket", "corrupt", "denied", "parquet error"]
+)
+def test_zpt_archive_errors(pilot, zpt_storage, failure):
+    from botocore.exceptions import ClientError
+    from s3fs.errors import translate_boto_error
+
+    get_file, parquet = zpt_storage
+    if failure == "parquet error":
+        parquet.side_effect = OSError("parquet read failed")
+    elif failure in {"NoSuchKey", "NoSuchBucket"}:
+        get_file.side_effect = translate_boto_error(
+            ClientError({"Error": {"Code": failure}}, "GetObject")
+        )
+    elif failure == "denied":
+        get_file.side_effect = PermissionError
+    else:
+        get_file.return_value = b"invalid netcdf"
+
+    response = pilot[0].get("/rest_api/v5/level1/1/1000/ptz/")
+    if failure == "NoSuchKey":
+        assert response.status_code == 200 and response.json["Data"] == {}
+    else:
+        assert response.status_code == 503
+    if failure == "parquet error":
+        get_file.assert_not_called()
+
+
 class MemoryStore:
     def __init__(self, objects):
         self.objects = objects

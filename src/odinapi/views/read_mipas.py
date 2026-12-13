@@ -5,6 +5,7 @@ from datetime import datetime
 from netCDF4 import Dataset, chartostring, num2date
 
 from odinapi.odin_aws.s3 import s3_fileobject
+from odinapi.utils import NETCDF_LOCK
 
 
 def read_mipas_file(
@@ -31,7 +32,7 @@ def read_mipas_file(
             raise FileNotFoundError(f"File {ifile} not found in S3 bucket.")
         tmp.write(buffer.read())
 
-        with Dataset(tmp.name) as fgr:
+        with NETCDF_LOCK, Dataset(tmp.name) as fgr:
             time = fgr.variables["time"][file_index]
             if fgr.variables["time"].units == "days since 1970-1-1 0:0:0":
                 mjd_i = num2date(time, units=fgr.variables["time"].units) - datetime(
@@ -88,7 +89,7 @@ def read_esa_mipas_file(
         if not buffer:
             raise FileNotFoundError(f"File {mipas_file} not found in S3 bucket.")
         tmp.write(buffer.read())
-        with Dataset(tmp.name) as dataset:
+        with NETCDF_LOCK, Dataset(tmp.name) as dataset:
             for group_name in data:
                 group = dataset[group_name]
                 for variable in group.variables:
